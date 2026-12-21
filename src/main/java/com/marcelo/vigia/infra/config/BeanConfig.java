@@ -4,12 +4,19 @@ import com.marcelo.vigia.core.gateway.IncidenteGateway;
 import com.marcelo.vigia.core.gateway.ServicoGateway;
 import com.marcelo.vigia.core.gateway.VerificacaoGateway;
 import com.marcelo.vigia.core.gateway.VerificadorHttp;
+import com.marcelo.vigia.core.usecase.incidente.AtualizarIncidenteUseCase;
 import com.marcelo.vigia.core.usecase.incidente.BuscarIncidenteAtivoPorServicoUseCase;
 import com.marcelo.vigia.core.usecase.incidente.BuscarIncidentePorIdUseCase;
+import com.marcelo.vigia.core.usecase.incidente.BuscarIncidentesPorServicoUseCase;
+import com.marcelo.vigia.core.usecase.incidente.ReconhecerIncidenteUseCase;
+import com.marcelo.vigia.core.usecase.servico.AlterarAtivoServicoUseCase;
+import com.marcelo.vigia.core.usecase.servico.AtualizarServicoUseCase;
 import com.marcelo.vigia.core.usecase.servico.BuscarServicoPorIdUseCase;
+import com.marcelo.vigia.core.usecase.servico.RemoverServicoUseCase;
 import com.marcelo.vigia.core.usecase.servico.ListarServicosUseCase;
 import com.marcelo.vigia.core.usecase.servico.SalvarServicoUseCase;
 import com.marcelo.vigia.core.usecase.verificacao.BuscarUltimasVerificacoesUseCase;
+import com.marcelo.vigia.core.usecase.verificacao.BuscarVerificacaoPorIdUseCase;
 import com.marcelo.vigia.core.usecase.verificacao.VerificarServicoUseCase;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -52,8 +59,44 @@ public class BeanConfig {
     public VerificarServicoUseCase verificarServicoUseCase(
             ServicoGateway servicoGateway,
             VerificacaoGateway verificacaoGateway,
+            IncidenteGateway incidenteGateway,
             VerificadorHttp verificadorHttp
     ) {
-        return new VerificarServicoUseCase(servicoGateway, verificacaoGateway, verificadorHttp);
+        return new VerificarServicoUseCase(servicoGateway, verificacaoGateway, incidenteGateway, verificadorHttp);
+    }
+
+    @Bean
+    public BuscarVerificacaoPorIdUseCase buscarVerificacaoPorIdUseCase(VerificacaoGateway gateway) {
+        return new BuscarVerificacaoPorIdUseCase(gateway);
+    }
+
+    @Bean
+    public BuscarIncidentesPorServicoUseCase buscarIncidentesPorServicoUseCase(IncidenteGateway gateway) {
+        return new BuscarIncidentesPorServicoUseCase(gateway);
+    }
+
+    @Bean
+    public AtualizarIncidenteUseCase atualizarIncidenteUseCase(IncidenteGateway gateway) {
+        return new AtualizarIncidenteUseCase(gateway);
+    }
+
+    @Bean
+    public ReconhecerIncidenteUseCase reconhecerIncidenteUseCase(IncidenteGateway gateway) {
+        return new ReconhecerIncidenteUseCase(gateway);
+    }
+
+    @Bean
+    public AtualizarServicoUseCase atualizarServicoUseCase(ServicoGateway gateway) {
+        return new AtualizarServicoUseCase(gateway);
+    }
+
+    @Bean
+    public AlterarAtivoServicoUseCase alterarAtivoServicoUseCase(ServicoGateway gateway) {
+        return new AlterarAtivoServicoUseCase(gateway);
+    }
+
+    @Bean
+    public RemoverServicoUseCase removerServicoUseCase(ServicoGateway gateway) {
+        return new RemoverServicoUseCase(gateway);
     }
 }
