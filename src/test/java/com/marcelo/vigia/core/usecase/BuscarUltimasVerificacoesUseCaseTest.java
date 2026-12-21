@@ -101,5 +101,10 @@ class BuscarUltimasVerificacoesUseCaseTest {
             quantidadeRecebida = quantidade;
             return new ArrayList<>(resultado);
         }
+
+        @Override
+        public Verificacao buscarPorId(UUID id) {
+            throw new UnsupportedOperationException("Este teste não busca verificações por ID");
+        }
     }
 }

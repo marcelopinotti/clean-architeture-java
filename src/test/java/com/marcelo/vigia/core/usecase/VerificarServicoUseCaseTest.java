@@ -1,8 +1,11 @@
 package com.marcelo.vigia.core.usecase;
 
+import com.marcelo.vigia.core.entities.Incidente;
 import com.marcelo.vigia.core.entities.ResultadoHttp;
 import com.marcelo.vigia.core.entities.Servico;
 import com.marcelo.vigia.core.entities.Verificacao;
+import com.marcelo.vigia.core.enums.Status;
+import com.marcelo.vigia.core.gateway.IncidenteGateway;
 import com.marcelo.vigia.core.gateway.ServicoGateway;
 import com.marcelo.vigia.core.gateway.VerificacaoGateway;
 import com.marcelo.vigia.core.gateway.VerificadorHttp;
@@ -43,7 +46,66 @@ class VerificarServicoUseCaseTest {
     private final Map<UUID, Servico> servicos = new HashMap<>();
     private final List<Verificacao> verificacoesSalvas = new ArrayList<>();
     private final List<String> urlsVerificadas = new ArrayList<>();
+    private final List<Incidente> incidentes = new ArrayList<>();
     private ResultadoHttp resultadoHttp = new ResultadoHttp(true, 125);
+
+    @Test
+    void primeiraFalhaAbreIncidente() {
+        servicos.put(SERVICO_ID, SERVICO);
+        resultadoHttp = new ResultadoHttp(false, 2_000);
+
+        criarCasoDeUso().executar(SERVICO_ID);
+
+        assertEquals(1, incidentes.size());
+        assertEquals(Status.ABERTO, incidentes.getFirst().getStatus());
+        assertEquals(MOMENTO, incidentes.getFirst().getAbertoEm());
+    }
+
+    @Test
+    void segundaFalhaEscalaSemAbrirOutroIncidente() {
+        servicos.put(SERVICO_ID, SERVICO);
+        resultadoHttp = new ResultadoHttp(false, 2_000);
+
+        criarCasoDeUso().executar(SERVICO_ID);
+        criarCasoDeUso().executar(SERVICO_ID);
+        criarCasoDeUso().executar(SERVICO_ID);
+
+        assertEquals(1, incidentes.size());
+        assertEquals(Status.ESCALADO, incidentes.getFirst().getStatus());
+    }
+
+    @Test
+    void falhaComIncidenteReconhecidoMantemReconhecido() {
+        servicos.put(SERVICO_ID, SERVICO);
+        incidentes.add(new Incidente(UUID.randomUUID(), SERVICO_ID, MOMENTO, Status.RECONHECIDO, null));
+        resultadoHttp = new ResultadoHttp(false, 2_000);
+
+        criarCasoDeUso().executar(SERVICO_ID);
+
+        assertEquals(1, incidentes.size());
+        assertEquals(Status.RECONHECIDO, incidentes.getFirst().getStatus());
+    }
+
+    @Test
+    void sucessoResolveIncidenteAtivo() {
+        servicos.put(SERVICO_ID, SERVICO);
+        incidentes.add(new Incidente(UUID.randomUUID(), SERVICO_ID, MOMENTO, Status.ESCALADO, null));
+        Instant volta = MOMENTO.plusSeconds(60);
+
+        criarCasoDeUso(volta).executar(SERVICO_ID);
+
+        assertEquals(Status.RESOLVIDO, incidentes.getFirst().getStatus());
+        assertEquals(volta, incidentes.getFirst().getResolvidoEm());
+    }
+
+    @Test
+    void sucessoSemIncidenteNaoCriaNada() {
+        servicos.put(SERVICO_ID, SERVICO);
+
+        criarCasoDeUso().executar(SERVICO_ID);
+
+        assertTrue(incidentes.isEmpty());
+    }
 
     @Test
     void verificaServicoEArmazenaResultado() {
@@ -119,6 +181,42 @@ class VerificarServicoUseCaseTest {
             public List<Servico> listarTodos() {
                 return List.copyOf(servicos.values());
             }
+
+            @Override
+            public void remover(UUID id) {
+                servicos.remove(id);
+            }
+        };
+
+        IncidenteGateway incidenteGateway = new IncidenteGateway() {
+            @Override
+            public Incidente salvar(Incidente incidente) {
+                incidente.setId(UUID.randomUUID());
+                incidentes.add(incidente);
+                return incidente;
+            }
+
+            @Override
+            public Optional<Incidente> buscarPorId(UUID id) {
+                return incidentes.stream().filter(i -> i.getId().equals(id)).findFirst();
+            }
+
+            @Override
+            public Optional<Incidente> buscarAtivoPorServico(UUID servicoId) {
+                return incidentes.stream()
+                        .filter(i -> i.getServicoId().equals(servicoId) && i.ativo())
+                        .findFirst();
+            }
+
+            @Override
+            public List<Incidente> buscarPorServico(UUID servicoId) {
+                return incidentes.stream().filter(i -> i.getServicoId().equals(servicoId)).toList();
+            }
+
+            @Override
+            public Incidente atualizar(Incidente incidente) {
+                return incidente; // o fake guarda a própria instância, que já foi alterada
+            }
         };
 
         VerificacaoGateway verificacaoGateway = new VerificacaoGateway() {
@@ -135,6 +233,11 @@ class VerificarServicoUseCaseTest {
                         .limit(quantidade)
                         .toList();
             }
+
+            @Override
+            public Verificacao buscarPorId(UUID id) {
+                return null;
+            }
         };
 
         VerificadorHttp verificadorHttp = url -> {
@@ -145,6 +248,7 @@ class VerificarServicoUseCaseTest {
         return new VerificarServicoUseCase(
                 servicoGateway,
                 verificacaoGateway,
+                incidenteGateway,
                 verificadorHttp,
                 Clock.fixed(momento, ZoneOffset.UTC)
         );
