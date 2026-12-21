@@ -42,3 +42,6 @@ build/
 *.tfvars
 !*.tfvars.example
 crash.log
+
+### Postman ###
+api.postman_collection.json
