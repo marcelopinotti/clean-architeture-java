@@ -4,6 +4,7 @@ import com.marcelo.vigia.core.entities.Verificacao;
 import com.marcelo.vigia.core.gateway.VerificacaoGateway;
 import com.marcelo.vigia.infra.gateway.mapper.VerificacaoEntityMapper;
 import com.marcelo.vigia.infra.persistence.VerificacaoRepository;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -29,6 +30,11 @@ public class VerificacaoRepositoryGateway implements VerificacaoGateway {
 
     @Override
     public List<Verificacao> buscarUltimas(UUID servicoId, int quantidade) {
-        return repository.ultimas(servicoId, quantidade).stream().map(mapper::toDomain).toList();
+        return repository.findByServico_IdOrderByMomentoDesc(servicoId, Limit.of(quantidade)).stream().map(mapper::toDomain).toList();
+    }
+
+    @Override
+    public Verificacao buscarPorId(UUID id) {
+        return repository.findById(id).map(mapper::toDomain).orElse(null);
     }
 }

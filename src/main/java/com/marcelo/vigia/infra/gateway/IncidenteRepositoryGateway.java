@@ -7,6 +7,7 @@ import com.marcelo.vigia.infra.gateway.mapper.IncidenteEntityMapper;
 import com.marcelo.vigia.infra.persistence.IncidenteRepository;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,4 +38,18 @@ public class IncidenteRepositoryGateway implements IncidenteGateway {
         return repository.findFirstByServico_IdAndStatusNotOrderByAbertoEmDesc(servicoId, Status.RESOLVIDO)
                 .map(mapper::toDomain);
     }
+
+    @Override
+    public List<Incidente> buscarPorServico(UUID servicoId) {
+        return repository.findByServico_IdOrderByAbertoEmDesc(servicoId).stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    public Incidente atualizar(Incidente incidente) {
+        return mapper.toDomain(repository.save(mapper.toEntity(incidente)));
+    }
+
+
 }

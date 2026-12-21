@@ -3,8 +3,11 @@ package com.marcelo.vigia.infra.gateway;
 import com.marcelo.vigia.core.entities.Servico;
 import com.marcelo.vigia.core.gateway.ServicoGateway;
 import com.marcelo.vigia.infra.gateway.mapper.ServicoEntityMapper;
+import com.marcelo.vigia.infra.persistence.IncidenteRepository;
 import com.marcelo.vigia.infra.persistence.ServicoRepository;
+import com.marcelo.vigia.infra.persistence.VerificacaoRepository;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -16,10 +19,16 @@ public class ServicoRepositoryGateway implements ServicoGateway {
 
     private final ServicoRepository repository;
     private final ServicoEntityMapper mapper;
+    private final VerificacaoRepository verificacaoRepository;
+    private final IncidenteRepository incidenteRepository;
 
-    public ServicoRepositoryGateway(ServicoRepository repository, ServicoEntityMapper mapper) {
+    public ServicoRepositoryGateway(ServicoRepository repository, ServicoEntityMapper mapper,
+                                    VerificacaoRepository verificacaoRepository,
+                                    IncidenteRepository incidenteRepository) {
         this.repository = repository;
         this.mapper = mapper;
+        this.verificacaoRepository = verificacaoRepository;
+        this.incidenteRepository = incidenteRepository;
     }
 
     @Override
@@ -35,5 +44,13 @@ public class ServicoRepositoryGateway implements ServicoGateway {
     @Override
     public List<Servico> listarTodos() {
         return repository.findAll().stream().map(mapper::toDomain).toList();
+    }
+
+    @Override
+    @Transactional
+    public void remover(UUID id) {
+        verificacaoRepository.removerPorServico(id);
+        incidenteRepository.removerPorServico(id);
+        repository.deleteById(id);
     }
 }
