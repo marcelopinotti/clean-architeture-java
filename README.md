@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🛰️ Vigia
+# Vigia - Clean Architeture
 
 **Monitor de disponibilidade de serviços HTTP, feito com Clean Architecture em Java + Spring Boot**
 
