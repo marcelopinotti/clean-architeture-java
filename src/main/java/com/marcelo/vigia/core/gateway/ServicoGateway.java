@@ -13,4 +13,7 @@ public interface ServicoGateway {
     Optional<Servico> buscarPorId(UUID id);
 
     List<Servico> listarTodos();
+
+    // Remove o serviço junto com as verificações e incidentes dele
+    void remover(UUID id);
 }

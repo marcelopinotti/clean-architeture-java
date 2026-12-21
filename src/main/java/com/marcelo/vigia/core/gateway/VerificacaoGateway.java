@@ -10,4 +10,5 @@ public interface VerificacaoGateway {
     Verificacao salvar(Verificacao verificacao);
 
     List<Verificacao> buscarUltimas(UUID servicoId, int quantidade);
+    Verificacao buscarPorId(UUID id);
 }
