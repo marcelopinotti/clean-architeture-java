@@ -12,7 +12,8 @@ public class ServicoEntityMapper {
                 servico.id(),
                 servico.nome(),
                 servico.url(),
-                servico.intervaloSegundos()
+                servico.intervaloSegundos(),
+                servico.ativo()
         );
     }
 
@@ -21,7 +22,8 @@ public class ServicoEntityMapper {
                 entity.getId(),
                 entity.getNome(),
                 entity.getUrl(),
-                entity.getIntervaloSegundos()
+                entity.getIntervaloSegundos(),
+                entity.isAtivo()
         );
     }
 }

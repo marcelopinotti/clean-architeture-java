@@ -23,17 +23,29 @@ public class ServicoEntity {
     @Column(name = "intervalo_segundos", nullable = false)
     private int intervaloSegundos;
 
+    @Column(nullable = false)
+    private boolean ativo = true;
+
     @OneToMany(mappedBy = "servico", fetch = FetchType.LAZY)
     private List<IncidenteEntity> incidentes = new ArrayList<>();
 
     public ServicoEntity() {
     }
 
-    public ServicoEntity(UUID id, String nome, String url, int intervaloSegundos) {
+    public ServicoEntity(UUID id, String nome, String url, int intervaloSegundos, boolean ativo) {
         this.id = id;
         this.nome = nome;
         this.url = url;
         this.intervaloSegundos = intervaloSegundos;
+        this.ativo = ativo;
+    }
+
+    public boolean isAtivo() {
+        return ativo;
+    }
+
+    public void setAtivo(boolean ativo) {
+        this.ativo = ativo;
     }
 
     public UUID getId() {
