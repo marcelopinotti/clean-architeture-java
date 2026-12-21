@@ -20,6 +20,8 @@ Cadastre URLs, verifique se elas estão no ar, guarde o histórico de verificaç
 ![OpenTelemetry](https://img.shields.io/badge/OpenTelemetry-observability-425CC7?style=for-the-badge&logo=opentelemetry&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?style=for-the-badge&logo=prometheus&logoColor=white)
 ![Postman](https://img.shields.io/badge/Postman-collection-FF6C37?style=for-the-badge&logo=postman&logoColor=white)
+![Terraform](https://img.shields.io/badge/Terraform-IaC-844FBA?style=for-the-badge&logo=terraform&logoColor=white)
+![AWS](https://img.shields.io/badge/AWS-EC2-FF9900?style=for-the-badge&logo=amazonwebservices&logoColor=white)
 
 </div>
 
@@ -35,10 +37,10 @@ Cadastre URLs, verifique se elas estão no ar, guarde o histórico de verificaç
 - [Modelo de dados](#-modelo-de-dados)
 - [Ciclo de vida do incidente](#-ciclo-de-vida-do-incidente)
 - [Como rodar](#-como-rodar)
+- [Deploy na AWS com Terraform](#️-deploy-na-aws-com-terraform)
 - [Endpoints da API](#-endpoints-da-api)
 - [Testes](#-testes)
 - [Estrutura de pastas](#-estrutura-de-pastas)
-- [Próximos passos](#-próximos-passos)
 
 ---
 
@@ -79,6 +81,7 @@ O projeto também serve de estudo de **Clean Architecture**: as regras de negóc
 | Migrações | **Flyway** | Versionamento do schema (`ddl-auto: validate`) |
 | Observabilidade | **Actuator, OpenTelemetry, Micrometer + Prometheus, datasource-micrometer** | Saúde, métricas e tracing (inclusive das queries) |
 | Infra local | **Docker Compose** | Sobe o MariaDB |
+| Nuvem | **Terraform + AWS** (VPC, EC2 Graviton, Security Group) | Sobe a aplicação e o banco numa EC2 |
 | Testes | **JUnit 5, Mockito, Spring MVC Test, Testcontainers** (MariaDB + Grafana LGTM) | Unitários, de controller e de integração |
 | Build | **Maven Wrapper** | Não precisa ter Maven instalado |
 
@@ -301,6 +304,104 @@ Para parar o banco: `docker compose down`. Os dados ficam guardados no volume `m
 
 ---
 
+## ☁️ Deploy na AWS com Terraform
+
+A pasta `terraform/` sobe o Vigia numa EC2 da AWS, com o MariaDB rodando em Docker na mesma máquina.
+
+```mermaid
+flowchart LR
+    DEV([💻 Seu IP]) -- "SSH :22 · API :8081" --> SG
+    subgraph VPC["VPC 10.0.0.0/16"]
+        subgraph SUB["Subnet pública 10.0.1.0/24"]
+            SG[[Security Group<br/>só libera o seu IP]] --> EC2
+            subgraph EC2["EC2 t4g.small · Amazon Linux 2023"]
+                APP[☕ vigia.jar<br/>systemd] --> DB[(🐬 MariaDB<br/>Docker · 127.0.0.1)]
+            end
+        end
+    end
+    EC2 -- "GET nas URLs monitoradas" --> IGW((🌐 Internet Gateway))
+```
+
+| Arquivo | O que cria |
+| --- | --- |
+| `vpc.tf` | VPC, subnet pública, internet gateway e rota para a internet |
+| `security_groups.tf` | Libera SSH (22) e API (8081) **só para o seu IP**. Saída liberada, porque a app precisa chamar as URLs monitoradas |
+| `key_pair.tf` | Par de chaves a partir da sua chave pública local (`~/.ssh/id_ed25519.pub`) |
+| `ec2.tf` | EC2 ARM (Graviton). O `user_data` instala Java 25 e Docker, sobe o MariaDB ouvindo só em `localhost` e cria o serviço `vigia` no systemd |
+| `outputs.tf` | IP público, URL da API e o comando de SSH |
+
+### Pré-requisitos
+
+- **Terraform** e **AWS CLI** com credenciais configuradas (`aws configure`)
+- Uma chave SSH em `~/.ssh/id_ed25519.pub` (crie com `ssh-keygen -t ed25519` se não tiver)
+
+### Passo a passo
+
+**1. Configure as variáveis**
+
+```bash
+cd terraform
+cp terraform.tfvars.example terraform.tfvars
+```
+
+| Variável | Descrição | Padrão |
+| --- | --- | --- |
+| `meu_ip` | Seu IP público com `/32` (`curl ifconfig.me`) | *obrigatória* |
+| `db_password` | Senha do banco | *obrigatória* |
+| `public_key_path` | Chave pública enviada para a EC2 | `~/.ssh/id_ed25519.pub` |
+| `instance_type` | Tamanho da EC2 (precisa ser ARM) | `t4g.small` |
+| `aws_region` | Região | `us-east-1` |
+
+O `terraform.tfvars` e o `terraform.tfstate` estão no `.gitignore`: não faça commit deles.
+
+**2. Suba a infraestrutura**
+
+```bash
+terraform init
+terraform apply
+```
+
+A máquina leva uns 2 minutos para terminar de instalar tudo.
+
+**3. Gere o jar e envie para a EC2**
+
+```bash
+cd ..
+./mvnw clean package -DskipTests
+scp -i ~/.ssh/id_ed25519 target/vigia-0.0.1-SNAPSHOT.jar ec2-user@<ip_publico>:/tmp/vigia.jar
+ssh -i ~/.ssh/id_ed25519 ec2-user@<ip_publico> 'sudo mv /tmp/vigia.jar /opt/vigia/ && sudo systemctl restart vigia'
+```
+
+O `<ip_publico>` aparece no fim do `apply` (ou em `terraform output`). Para atualizar a aplicação depois, repita este passo.
+
+**4. Teste**
+
+```bash
+curl http://<ip_publico>:8081/actuator/health
+```
+
+### Acessar a máquina
+
+```bash
+ssh -i ~/.ssh/id_ed25519 ec2-user@<ip_publico>
+
+systemctl status vigia            # a aplicação está rodando?
+sudo journalctl -u vigia -f       # log da aplicação ao vivo
+sudo docker logs mariadb          # log do banco
+```
+
+> Se o seu IP mudar, o SSH e a API param de responder. Atualize `meu_ip` no `terraform.tfvars` e rode `terraform apply` de novo (só o Security Group é alterado).
+
+### Destruir
+
+```bash
+terraform destroy
+```
+
+A EC2 cobra por hora. Destrua quando não estiver usando. O banco é apagado junto.
+
+---
+
 ## 📡 Endpoints da API
 
 Base URL: `http://localhost:8081`
@@ -457,15 +558,8 @@ src/
 │       ├── application.yaml
 │       └── db/migration/                   # V1 a V4 (Flyway)
 └── test/                                   # Unitários, controller, infra e integração
+terraform/                                  # ☁️ VPC, Security Group, key pair e EC2 na AWS
 ```
-
----
-
-## 🧭 Próximos passos
-
-- [ ] Notificar quando um incidente abre ou escala (e-mail, Slack, webhook).
-- [ ] Escalar por tempo ou por número de falhas configurável. Hoje basta uma segunda falha seguida.
-- [ ] Tornar o agendador mais leve com milhares de serviços: hoje ele faz uma consulta por serviço a cada ciclo.
 
 ---
 
