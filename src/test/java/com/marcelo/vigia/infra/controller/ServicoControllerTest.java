@@ -1,7 +1,11 @@
 package com.marcelo.vigia.infra.controller;
 
 import com.marcelo.vigia.core.entities.Servico;
+import com.marcelo.vigia.core.exceptions.ServicoNaoEncontradoException;
+import com.marcelo.vigia.core.usecase.servico.AlterarAtivoServicoUseCase;
+import com.marcelo.vigia.core.usecase.servico.AtualizarServicoUseCase;
 import com.marcelo.vigia.core.usecase.servico.BuscarServicoPorIdUseCase;
+import com.marcelo.vigia.core.usecase.servico.RemoverServicoUseCase;
 import com.marcelo.vigia.core.usecase.servico.ListarServicosUseCase;
 import com.marcelo.vigia.core.usecase.servico.SalvarServicoUseCase;
 import org.junit.jupiter.api.Test;
@@ -15,7 +19,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -31,6 +39,42 @@ class ServicoControllerTest {
     @MockitoBean SalvarServicoUseCase salvarServico;
     @MockitoBean BuscarServicoPorIdUseCase buscarServicoPorId;
     @MockitoBean ListarServicosUseCase listarServicos;
+    @MockitoBean AtualizarServicoUseCase atualizarServico;
+    @MockitoBean AlterarAtivoServicoUseCase alterarAtivo;
+    @MockitoBean RemoverServicoUseCase removerServico;
+
+    @Test
+    void atualizarRetorna200() throws Exception {
+        when(atualizarServico.executar(ID, "Nova", "https://nova.com", 60))
+                .thenReturn(new Servico(ID, "Nova", "https://nova.com", 60));
+
+        mvc.perform(put("/servicos/{id}", ID).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nome":"Nova","url":"https://nova.com","intervaloSegundos":60}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Nova"));
+    }
+
+    @Test
+    void pausarRetornaServicoInativo() throws Exception {
+        when(alterarAtivo.executar(ID, false)).thenReturn(new Servico(ID, "API", "https://api.com", 30, false));
+
+        mvc.perform(patch("/servicos/{id}/pausar", ID))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ativo").value(false));
+    }
+
+    @Test
+    void removerRetorna204() throws Exception {
+        mvc.perform(delete("/servicos/{id}", ID)).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void removerInexistenteRetorna404() throws Exception {
+        doThrow(new ServicoNaoEncontradoException(ID)).when(removerServico).executar(ID);
+
+        mvc.perform(delete("/servicos/{id}", ID)).andExpect(status().isNotFound());
+    }
 
     @Test
     void criarRetorna201ComOServicoSalvo() throws Exception {

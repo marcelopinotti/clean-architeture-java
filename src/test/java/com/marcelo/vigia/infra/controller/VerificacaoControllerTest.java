@@ -1,7 +1,9 @@
 package com.marcelo.vigia.infra.controller;
 
 import com.marcelo.vigia.core.entities.Verificacao;
+import com.marcelo.vigia.core.exceptions.QuantidadeInvalidaException;
 import com.marcelo.vigia.core.usecase.verificacao.BuscarUltimasVerificacoesUseCase;
+import com.marcelo.vigia.core.usecase.verificacao.BuscarVerificacaoPorIdUseCase;
 import com.marcelo.vigia.core.usecase.verificacao.VerificarServicoUseCase;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +45,9 @@ class VerificacaoControllerTest {
     @MockitoBean
     BuscarUltimasVerificacoesUseCase buscarUltimas;
 
+    @MockitoBean
+    BuscarVerificacaoPorIdUseCase buscarVerificacaoPorId;
+
     @Test
     void postDisparaVerificacaoERetornaResposta() throws Exception {
         when(verificarServico.executar(SERVICO_ID)).thenReturn(VERIFICACAO);
@@ -77,5 +82,15 @@ class VerificacaoControllerTest {
                 .andExpect(jsonPath("$[0].id").value(VERIFICACAO_ID.toString()));
 
         verify(buscarUltimas).executar(SERVICO_ID, 2);
+    }
+
+    @Test
+    void getComQuantidadeInvalidaRetorna400() throws Exception {
+        when(buscarUltimas.executar(SERVICO_ID, 0)).thenThrow(new QuantidadeInvalidaException(0));
+
+        mvc.perform(get("/verificacoes")
+                        .param("servicoId", SERVICO_ID.toString())
+                        .param("quantidade", "0"))
+                .andExpect(status().isBadRequest());
     }
 }
